@@ -191,10 +191,8 @@ const SPACE_RE=/^[A-Za-z0-9]{20,40}$/;
 function spaceFromText(t){const m=String(t||"").match(/[#&?]m=([A-Za-z0-9]{20,40})/)||String(t||"").trim().match(/^([A-Za-z0-9]{20,40})$/);return m?m[1]:null}
 function shareLink(){return location.origin+location.pathname+"#m="+spaceId}
 function newSpaceId(){const a="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789",r=new Uint8Array(24);crypto.getRandomValues(r);let o="";for(const x of r)o+=a[x%a.length];return o}
-function curSym(){return state.prefs.currency||"₾"}
-function guessCurrency(){let tz="";try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||""}catch(e){}
-  const m={"Asia/Tbilisi":"₾","Asia/Almaty":"₸","Asia/Qostanay":"₸","Asia/Aqtobe":"₸","Asia/Aqtau":"₸","Asia/Atyrau":"₸","Asia/Oral":"₸","Asia/Qyzylorda":"₸","Europe/Minsk":"Br","Europe/Kyiv":"₴","Europe/Kiev":"₴","Asia/Yerevan":"֏","Asia/Tashkent":"сум","Asia/Samarkand":"сум","Asia/Bishkek":"сом","Asia/Baku":"₼","Europe/Chisinau":"лей"};
-  if(m[tz])return m[tz];if(/^(Europe|Asia)\/|^America|^Australia|^Africa/.test(tz)&&!/Moscow|Samara|Volgograd|Kaliningrad|Kirov|Ulyanovsk|Saratov|Astrakhan|Yekaterinburg|Omsk|Novosibirsk|Barnaul|Tomsk|Novokuznetsk|Krasnoyarsk|Irkutsk|Chita|Yakutsk|Khandyga|Vladivostok|Ust-Nera|Magadan|Sakhalin|Srednekolymsk|Kamchatka|Anadyr|Simferopol/.test(tz))return /^America/.test(tz)?"$":"€";return "₽"}
+// По умолчанию рубли. У семьи владельца, пока валюта не выбрана, остаются лари: её суммы записаны в лари.
+function curSym(){return state.prefs.currency||(mode==="family"?"₾":"₽")}
 const CURRENCIES=["₽","₾","₸","€","$","₴","Br","֏","сум","сом","₼","лей","zł","₺"];
 // Дни покупок: вся показанная неделя или конкретные даты, которые могут переходить на следующую неделю.
 let shopDates=null;
@@ -544,7 +542,7 @@ async function createSpace(){
     try{localStorage.setItem("menu-visit-"+id,today())}catch(e){}
     let batch=fs.batch(),k=0,v=1;
     for(const rid in all){const {v:rv,...rec}=all[rid];v=Math.max(v,rv||1);batch.set(fs.doc("spaces/"+id+"/recipes/"+rid),rec);if(++k%400===0){await batch.commit();batch=fs.batch()}}
-    batch.set(fs.doc("spaces/"+id+"/family/prefs"),{seedVersion:v,people:4,avoid:[],members:"",budget:0,currency:guessCurrency()},{merge:true});
+    batch.set(fs.doc("spaces/"+id+"/family/prefs"),{seedVersion:v,people:4,avoid:[],members:"",budget:0,currency:"₽"},{merge:true});
     await batch.commit();
     try{localStorage.setItem("menu-space",id);localStorage.setItem("menu-welcome","1");localStorage.setItem("menu-tab","menu")}catch(e){}
     showWelcome=true;tab="menu";history.replaceState(null,"",location.pathname+"#m="+id);
