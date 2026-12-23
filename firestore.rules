@@ -1,13 +1,48 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Доступ только у членов семьи. Впишите сюда Google-почты всех, кто пользуется сайтом.
+
+    // 1. Ваша семья: полный доступ по Google-почтам, как раньше.
+    //    Впишите сюда почты всех членов семьи (те же, что сейчас в Firebase).
     function isFamily() {
       return request.auth != null
         && request.auth.token.email in ['you@gmail.com'];
     }
     match /{document=**} {
       allow read, write: if isFamily();
+    }
+
+    // 2. Меню других семей. Открывается только тому, кто знает секретную ссылку
+    //    (длинный случайный код). Список всех меню посторонним не виден.
+    function signedIn() { return request.auth != null; }
+    function validId(space) { return space.matches('^[A-Za-z0-9]{20,40}$'); }
+
+    match /spaces/{space} {
+      allow get: if signedIn();
+      allow create: if signedIn() && validId(space)
+        && request.resource.data.keys().hasOnly(['createdAt', 'lastSeen', 'lastDay', 'days', 'uses', 'src'])
+        && request.resource.data.days == 1 && request.resource.data.uses == 0
+        && request.resource.data.src is string && request.resource.data.src.size() <= 30;
+      // Обновлять можно только счётчики визитов, и только на единицу.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen', 'lastDay', 'days', 'uses'])
+        && request.resource.data.days in [resource.data.days, resource.data.days + 1]
+        && request.resource.data.uses in [resource.data.uses, resource.data.uses + 1];
+
+      // Всё внутри меню: рецепты, недели, траты, предпочтения.
+      match /{sub}/{rest=**} {
+        allow read, write: if signedIn() && validId(space)
+          && exists(/databases/$(database)/documents/spaces/$(space));
+      }
+    }
+
+    // 3. Счётчик заходов на стартовую страницу по дням: только +1.
+    match /stats/{day} {
+      allow create: if signedIn() && day.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && request.resource.data.keys().hasOnly(['views']) && request.resource.data.views == 1;
+      allow update: if signedIn()
+        && request.resource.data.keys().hasOnly(['views'])
+        && request.resource.data.views == resource.data.views + 1;
     }
   }
 }
